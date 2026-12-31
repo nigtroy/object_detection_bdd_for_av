@@ -323,7 +323,8 @@ def run_yolo(model, image, conf_threshold):
     start = time.time()
     results = model.predict(image, conf=conf_threshold, verbose=False)
     latency = (time.time() - start) * 1000
-    res_plotted = results[0].plot()
+    # plot() returns BGR, but st.image expects RGB
+    res_plotted = cv2.cvtColor(results[0].plot(), cv2.COLOR_BGR2RGB)
     return res_plotted, latency
 
 def run_rcnn(model, image, conf_threshold):
@@ -413,10 +414,10 @@ if app_mode == "Overview":
 
     c1, c2, c3, c4 = st.columns(4)
     metrics = [
-        ("100K", "Images"),
+        ("30K", "Training Images"),
         ("10", "Object Classes"),
         ("2", "Models Evaluated"),
-        ("40×", "Speed Delta"),
+        ("4×", "YOLO Speed Advantage"),
     ]
     for col, (val, lbl) in zip([c1, c2, c3, c4], metrics):
         with col:
@@ -439,7 +440,7 @@ if app_mode == "Overview":
         <div class="info-box">
         <strong style="color:#00d4ff;">YOLOv8-Small</strong><br>
         Single-stage detector. Designed for edge devices with real-time constraints.
-        Trades some precision for ~700 FPS throughput.
+        Trades accuracy for speed: ~75 images per second.
         </div>
         """, unsafe_allow_html=True)
     with col_b:
@@ -447,38 +448,43 @@ if app_mode == "Overview":
         <div class="info-box">
         <strong style="color:#7c3aed;">Faster R-CNN (ResNet-50)</strong><br>
         Two-stage detector. Region-proposal network followed by classification.
-        Higher precision on small/distant objects at ~18 FPS.
+        More accurate, especially on small objects, at ~19 images per second.
         </div>
         """, unsafe_allow_html=True)
 
     st.markdown('<div class="section-header">Dataset</div>', unsafe_allow_html=True)
-    st.markdown("**BDD100K** — 100,000 driving images captured across diverse conditions: day/night, clear/rainy/foggy, highways and urban streets. Annotations cover 10 object categories relevant to autonomous driving.")
+    st.markdown("**BDD100K** — driving images captured across diverse conditions: day/night, clear/rainy/foggy, highways and urban streets. Annotations cover 10 object categories relevant to autonomous driving. Both models were trained on the same 30,000 images for 3 epochs and tested on the full 10,000-image validation set.")
 
     st.markdown('<div class="section-header">Benchmark Results</div>', unsafe_allow_html=True)
-    st.markdown("YOLOv8 is ~40× faster overall, but Faster R-CNN leads on pedestrian detection — the highest-stakes class for AV safety.")
+    st.markdown("YOLOv8 is about 4× faster, but Faster R-CNN is more accurate on every class except train, where both scored zero. It also leads on pedestrians, the highest-stakes class for AV safety.")
 
     data = {
-        "Metric":        ["mAP@50 (Overall)", "Pedestrian AP", "Latency (GPU)", "Throughput (FPS)"],
-        "Faster R-CNN":  ["0.41",             "0.601",         "54 ms",         "18"],
-        "YOLOv8-Small":  ["0.62",             "0.441",         "1.3 ms",        "700+"],
+        "Metric":        ["mAP@50", "mAP@50–95", "Pedestrian AP@50", "Small-object mAP@50–95", "Time per image (GPU)", "Images per second"],
+        "Faster R-CNN":  ["0.498",  "0.256",     "0.609",            "0.108",                  "52 ms",                "19"],
+        "YOLOv8-Small":  ["0.348",  "0.190",     "0.432",            "0.042",                  "13 ms",                "75"],
     }
     st.table(data)
+    st.caption(
+        "Both models scored with pycocotools on 10,000 validation images. Speed is the median time to process "
+        "one image, start to finish, on an RTX 5070 Ti laptop GPU. YOLOv8 ran at 512 px and Faster R-CNN at "
+        "about 1,333 px, which gives Faster R-CNN an advantage on small objects."
+    )
 
     col_f1, col_f2 = st.columns(2)
     with col_f1:
         st.markdown("""
         <div class="info-box" style="border-color:rgba(124,58,237,0.3); background:rgba(124,58,237,0.05);">
         <strong style="color:#7c3aed;">Faster R-CNN takeaway</strong><br>
-        Superior precision on pedestrians and distant objects. Strong diagonal coherence in the confusion matrix.
-        Best suited for safety-critical, compute-rich deployments.
+        More accurate overall, and more than twice YOLOv8's score on small objects.
+        Best suited to compute-rich setups where accuracy matters most.
         </div>
         """, unsafe_allow_html=True)
     with col_f2:
         st.markdown("""
         <div class="info-box">
         <strong style="color:#00d4ff;">YOLOv8 takeaway</strong><br>
-        Dominates on overall mAP and speed. Slight background confusion on small riders.
-        Best suited for real-time edge deployment where latency is the primary constraint.
+        About 4× faster and well inside the 30 ms target, but it misses many more small objects.
+        Best suited to real-time use where latency is the main constraint.
         </div>
         """, unsafe_allow_html=True)
 
