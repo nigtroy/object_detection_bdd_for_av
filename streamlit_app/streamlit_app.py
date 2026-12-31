@@ -9,6 +9,8 @@ from ultralytics import YOLO
 from torchvision.models.detection import fasterrcnn_resnet50_fpn
 from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 import torchvision.transforms as T
+import base64
+import io
 import time
 import os
 import random
@@ -531,14 +533,16 @@ elif app_mode == "Inference":
         rng = random.Random(st.session_state.gallery_seed)
         sample_paths = rng.sample(all_imgs, min(5, len(all_imgs)))
 
-    @st.cache_resource
+    @st.cache_data
     def load_gallery_thumbs(paths):
-        """Read + resize each sample image once; cached for the app lifetime."""
+        """Resize each sample once and return data URIs, so thumbnails load with the page."""
         thumbs = {}
         for p in paths:
             img = Image.open(p).convert('RGB')
             img.thumbnail((320, 220), Image.BILINEAR)
-            thumbs[p] = img
+            buffer = io.BytesIO()
+            img.save(buffer, format="JPEG", quality=85)
+            thumbs[p] = "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
         return thumbs
 
     gallery_thumbs = load_gallery_thumbs(tuple(sample_paths)) if sample_paths else {}
@@ -558,14 +562,13 @@ elif app_mode == "Inference":
                 thumb = gallery_thumbs[path]  # served from cache, no disk read
                 is_selected = st.session_state.selected_sample == path
 
-                # Highlight border via a wrapper div
+                # Highlight the selected image with a border
                 border_color = "#00d4ff" if is_selected else "#1e2d40"
                 st.markdown(
-                    f'<div style="border:2px solid {border_color}; border-radius:8px; overflow:hidden; cursor:pointer;">',
+                    f'<div style="border:2px solid {border_color}; border-radius:8px; overflow:hidden;">'
+                    f'<img src="{thumb}" alt="Sample road image {i + 1}" style="display:block; width:100%;"></div>',
                     unsafe_allow_html=True
                 )
-                st.image(thumb, width='stretch')
-                st.markdown('</div>', unsafe_allow_html=True)
 
                 btn_label = "✓ Selected" if is_selected else "Select"
                 if st.button(btn_label, key=f"sample_{i}"):
