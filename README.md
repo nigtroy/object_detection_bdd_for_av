@@ -42,6 +42,10 @@ Faster R-CNN is more accurate, and YOLOv8 is about 4× faster.
 
 ## Try the demo
 
+**[Open the live demo](https://av-detect-bdd1000k.streamlit.app/)**. If the app is asleep, click the wake button and give it a minute.
+
+To run it on your own computer:
+
 ```bash
 git clone https://github.com/nigtroy/object_detection_bdd_for_av.git
 cd object_detection_bdd_for_av
